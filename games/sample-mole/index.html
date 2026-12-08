@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>두더지 잡기 · 추억의 오락실</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext x='50' y='70' font-size='60' text-anchor='middle'%3E%F0%9F%90%B9%3C/text%3E%3C/svg%3E" />
+  <style>
+    @font-face {
+      font-family: "Galmuri11";
+      src: url("https://cdn.jsdelivr.net/npm/galmuri@latest/dist/Galmuri11.woff2") format("woff2");
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Galmuri11";
+      font-weight: 700;
+      src: url("https://cdn.jsdelivr.net/npm/galmuri@latest/dist/Galmuri11-Bold.woff2") format("woff2");
+      font-display: swap;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 0%, #123a2c, #06050d 62%);
+      color: #eef0ff;
+      font-family: "Galmuri11", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 12px 22px;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .bar {
+      width: min(468px, 100%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 2px 10px;
+    }
+    .bar a {
+      font-size: 12px;
+      color: #08f7fe;
+      text-decoration: none;
+      border: 1px solid rgba(8, 247, 254, 0.4);
+      border-radius: 20px;
+      padding: 6px 11px;
+    }
+    .bar h1 { margin: 0; font-size: 15px; text-shadow: 0 0 12px rgba(70, 255, 143, 0.7); }
+    .bar .best { margin-left: auto; font-size: 11px; color: #9d9bc4; }
+    .bar .best b { color: #ffd23f; }
+
+    .hud {
+      width: min(468px, 100%);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 14px;
+      background: #0a0819;
+      border: 2px solid #2b2456;
+      border-radius: 10px;
+      font-size: 12px;
+    }
+    .hud b { font-size: 17px; color: #46ff8f; text-shadow: 0 0 10px rgba(70, 255, 143, 0.6); }
+    .hud .combo { color: #ffd23f; }
+    .hud .spacer { margin-left: auto; }
+
+    .field {
+      position: relative;
+      width: min(468px, 100%);
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      padding: 14px;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(70, 255, 143, 0.13), transparent 65%),
+        #0b1020;
+      border: 2px solid #2b2456;
+      border-radius: 12px;
+      box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.8);
+    }
+    .hole {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 40%, #1b1436 0%, #08060f 70%);
+      border: 3px solid #241c45;
+      box-shadow: inset 0 10px 20px rgba(0, 0, 0, 0.9), 0 4px 0 #05040c;
+      overflow: hidden;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      transition: border-color 0.12s ease;
+    }
+    .hole:active { border-color: rgba(70, 255, 143, 0.5); }
+    .mole {
+      font-size: clamp(30px, 9vw, 46px);
+      line-height: 1;
+      transform: translateY(105%);
+      transition: transform 0.13s cubic-bezier(0.2, 1.6, 0.5, 1);
+      filter: drop-shadow(0 0 10px rgba(255, 210, 63, 0.6));
+      pointer-events: none;
+    }
+    .hole.up .mole { transform: translateY(12%); }
+    .hole.hit { border-color: #46ff8f; }
+    .hole.hit .mole { transform: translateY(105%) scale(0.8); }
+    .pop {
+      position: absolute;
+      z-index: 5;
+      transform: translateX(-50%);
+      transform: translateX(-50%);
+      font-family: "Galmuri11", sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      color: #ffd23f;
+      text-shadow: 0 0 10px rgba(255, 210, 63, 0.9);
+      pointer-events: none;
+      animation: rise 0.6s ease-out forwards;
+    }
+    @keyframes rise {
+      0% { opacity: 0; transform: translate(-50%, 6px) scale(0.8); }
+      30% { opacity: 1; }
+      100% { opacity: 0; transform: translate(-50%, -26px) scale(1.1); }
+    }
+
+    .panel {
+      width: min(468px, 100%);
+      margin-top: 12px;
+      display: grid;
+      gap: 10px;
+    }
+    .startbtn {
+      width: 100%;
+      font-family: "Galmuri11", sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 15px;
+      border: 0;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #46ff8f, #12b866);
+      color: #04200f;
+      box-shadow: 0 4px 0 #0a6a3a;
+      cursor: pointer;
+    }
+    .startbtn:active { transform: translateY(3px); box-shadow: 0 1px 0 #0a6a3a; }
+    .startbtn:disabled { filter: grayscale(0.6); opacity: 0.7; }
+
+    .tips {
+      margin: 12px 0 0;
+      width: min(468px, 100%);
+      font-size: 11px;
+      color: #7d7aa3;
+      text-align: center;
+      line-height: 1.8;
+    }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <a href="../../index.html">← 오락실</a>
+    <h1>🐹 두더지 잡기</h1>
+    <span class="best">최고 <b id="bestScore">—</b></span>
+  </div>
+
+  <div class="hud">
+    <span>점수 <b id="score">0</b></span>
+    <span>콤보 <b class="combo" id="combo">x1</b></span>
+    <span class="spacer"></span>
+    <span>남은 시간 <b id="time">30</b></span>
+  </div>
+
+  <div class="field" id="field" aria-label="두더지 구멍 9개"></div>
+
+  <div class="panel">
+    <button class="startbtn" id="startBtn" type="button">게임 시작 ▶</button>
+  </div>
+
+  <p class="tips">
+    30초 동안 두더지가 나오는 구멍을 눌러 잡으세요 · 연속으로 잡으면 콤보 점수!
+  </p>
+
+  <script src="../../assets/js/arcade-sdk.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      var HOLES = 9;
+      var DURATION = 30;
+      var field = document.getElementById("field");
+      var scoreEl = document.getElementById("score");
+      var comboEl = document.getElementById("combo");
+      var timeEl = document.getElementById("time");
+      var startBtn = document.getElementById("startBtn");
+      var bestEl = document.getElementById("bestScore");
+
+      var state = { score: 0, combo: 1, time: DURATION, running: false, timers: [], moles: [] };
+
+      // 구멍 9개 만들기 (한 구멍에 두더지 한 마리)
+      var holes = [];
+      for (var i = 0; i < HOLES; i += 1) {
+        var hole = document.createElement("div");
+        hole.className = "hole";
+        hole.dataset.index = String(i);
+        hole.innerHTML = '<span class="mole" aria-hidden="true">🐹</span>';
+        hole.addEventListener("pointerdown", onHit);
+        field.appendChild(hole);
+        holes.push(hole);
+      }
+
+      function beep(freq, duration) {
+        try {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          var ac = new Ctx();
+          var osc = ac.createOscillator();
+          var gain = ac.createGain();
+          osc.type = "square";
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.04, ac.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + (duration || 0.06));
+          osc.connect(gain).connect(ac.destination);
+          osc.start();
+          osc.stop(ac.currentTime + (duration || 0.06));
+          setTimeout(function () { ac.close(); }, 300);
+        } catch (error) { /* 소리는 선택 */ }
+      }
+
+      function updateHud() {
+        scoreEl.textContent = state.score.toLocaleString("ko-KR");
+        comboEl.textContent = "x" + state.combo;
+        timeEl.textContent = String(Math.max(0, state.time));
+      }
+
+      function onHit(event) {
+        var hole = event.currentTarget;
+        if (!state.running || !hole.classList.contains("up")) return;
+        hole.classList.remove("up");
+        hole.classList.add("hit");
+        setTimeout(function () { hole.classList.remove("hit"); }, 160);
+
+        var gain = 10 * state.combo;
+        state.score += gain;
+        state.combo = Math.min(state.combo + 1, 5);
+        beep(700 + state.combo * 80, 0.06);
+
+        // 구멍은 overflow:hidden 이라 팝업을 필드 위에 따로 띄운다.
+        var fieldBox = field.getBoundingClientRect();
+        var holeBox = hole.getBoundingClientRect();
+        var pop = document.createElement("span");
+        pop.className = "pop";
+        pop.textContent = "+" + gain;
+        pop.style.left = (holeBox.left - fieldBox.left + holeBox.width / 2) + "px";
+        pop.style.top = (holeBox.top - fieldBox.top + holeBox.height * 0.3) + "px";
+        field.appendChild(pop);
+        setTimeout(function () { pop.remove(); }, 620);
+        updateHud();
+      }
+
+      function schedule(callback, delay) {
+        var id = setTimeout(callback, delay);
+        state.timers.push(id);
+        return id;
+      }
+
+      function popMole() {
+        if (!state.running) return;
+        var free = holes.filter(function (hole) { return !hole.classList.contains("up"); });
+        if (free.length) {
+          var hole = free[Math.floor(Math.random() * free.length)];
+          hole.classList.add("up");
+          var life = Math.max(420, 1100 - (DURATION - state.time) * 22);
+          schedule(function () {
+            if (hole.classList.contains("up")) {
+              hole.classList.remove("up");
+              state.combo = 1;
+              updateHud();
+            }
+          }, life);
+        }
+        schedule(popMole, 320 + Math.random() * 420);
+      }
+
+      function startGame() {
+        stopGame();
+        state.running = true;
+        state.score = 0;
+        state.combo = 1;
+        state.time = DURATION;
+        startBtn.disabled = true;
+        startBtn.textContent = "게임 중…";
+        updateHud();
+
+        schedule(function tick() {
+          if (!state.running) return;
+          state.time -= 1;
+          updateHud();
+          if (state.time > 0) schedule(tick, 1000);
+          else finish();
+        }, 1000);
+
+        schedule(popMole, 350);
+      }
+
+      function stopGame() {
+        state.running = false;
+        state.timers.forEach(clearTimeout);
+        state.timers = [];
+        holes.forEach(function (hole) { hole.classList.remove("up", "hit"); });
+      }
+
+      function finish() {
+        stopGame();
+        startBtn.disabled = false;
+        startBtn.textContent = "다시 하기 ▶";
+        beep(1046, 0.12);
+        setTimeout(function () { beep(784, 0.16); }, 130);
+        ArcadeSDK.gameOver(state.score, {
+          title: "두더지 " + state.score.toLocaleString("ko-KR") + "점!",
+          scoreLabel: "점",
+          onRestart: startGame
+        });
+        ArcadeSDK.getBest().then(function (best) {
+          if (best) bestEl.textContent = Number(best.score).toLocaleString("ko-KR");
+        }).catch(function () {});
+      }
+
+      startBtn.addEventListener("click", startGame);
+
+      ArcadeSDK.getBest().then(function (best) {
+        if (best) bestEl.textContent = Number(best.score).toLocaleString("ko-KR");
+      }).catch(function () {});
+
+      updateHud();
+    })();
+  </script>
+</body>
+</html>

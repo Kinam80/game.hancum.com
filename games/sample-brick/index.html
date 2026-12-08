@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>네온 브릭 · 추억의 오락실</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext x='50' y='70' font-size='60' text-anchor='middle'%3E%F0%9F%A7%B1%3C/text%3E%3C/svg%3E" />
+  <style>
+    @font-face {
+      font-family: "Galmuri11";
+      src: url("https://cdn.jsdelivr.net/npm/galmuri@latest/dist/Galmuri11.woff2") format("woff2");
+      font-display: swap;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 0%, #241046, #06050d 65%);
+      color: #eef0ff;
+      font-family: "Galmuri11", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 12px 22px;
+      overflow-x: hidden;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .bar {
+      width: min(480px, 100%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 2px 10px;
+    }
+    .bar a {
+      font-size: 12px;
+      color: #08f7fe;
+      text-decoration: none;
+      border: 1px solid rgba(8, 247, 254, 0.4);
+      border-radius: 20px;
+      padding: 6px 11px;
+      white-space: nowrap;
+    }
+    .bar h1 {
+      margin: 0;
+      font-size: 15px;
+      letter-spacing: 0.04em;
+      text-shadow: 0 0 12px rgba(255, 46, 136, 0.8);
+    }
+    .bar .best {
+      margin-left: auto;
+      font-size: 11px;
+      color: #9d9bc4;
+      white-space: nowrap;
+    }
+    .bar .best b { color: #ffd23f; }
+
+    .hud {
+      width: min(480px, 100%);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 12px;
+      background: #0a0819;
+      border: 2px solid #2b2456;
+      border-bottom: 0;
+      border-radius: 10px 10px 0 0;
+      font-size: 12px;
+    }
+    .hud b { font-size: 15px; color: #08f7fe; text-shadow: 0 0 10px rgba(8, 247, 254, 0.6); }
+    .hud .spacer { margin-left: auto; }
+    .hud .lives { letter-spacing: 2px; }
+
+    .stage {
+      position: relative;
+      width: min(480px, 100%);
+      border: 2px solid #2b2456;
+      border-top: 0;
+      border-radius: 0 0 10px 10px;
+      background: #05040f;
+      box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.9), 0 0 30px rgba(138, 75, 255, 0.2);
+      overflow: hidden;
+    }
+    canvas { display: block; width: 100%; height: auto; touch-action: none; }
+
+    .tips {
+      width: min(480px, 100%);
+      margin: 12px 0 0;
+      font-size: 11px;
+      color: #7d7aa3;
+      line-height: 1.8;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <a href="../../index.html">← 오락실</a>
+    <h1>🧱 네온 브릭</h1>
+    <span class="best">최고 <b id="bestScore">—</b></span>
+  </div>
+
+  <div class="hud">
+    <span>점수 <b id="score">0</b></span>
+    <span>레벨 <b id="level">1</b></span>
+    <span class="spacer"></span>
+    <span class="lives" id="lives">❤❤❤</span>
+  </div>
+
+  <div class="stage">
+    <canvas id="game" width="420" height="560" aria-label="네온 브릭 게임 화면"></canvas>
+  </div>
+
+  <p class="tips">
+    마우스나 손가락을 좌우로 움직여 패들을 조종하세요 · 화면을 누르면 공이 출발합니다<br />
+    점수는 랭킹 서버에 저장돼요
+  </p>
+
+  <script src="../../assets/js/arcade-sdk.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      var W = 420;
+      var H = 560;
+      var canvas = document.getElementById("game");
+      var ctx = canvas.getContext("2d");
+      var scoreEl = document.getElementById("score");
+      var levelEl = document.getElementById("level");
+      var livesEl = document.getElementById("lives");
+      var bestEl = document.getElementById("bestScore");
+
+      var COLORS = ["#ff2e88", "#8a4bff", "#08f7fe", "#46ff8f", "#ffd23f", "#ff8a3d"];
+      var COLS = 7;
+      var ROW_H = 22;
+      var GAP = 6;
+      var TOP = 64;
+
+      var state = {
+        running: false,
+        paused: false,
+        score: 0,
+        level: 1,
+        lives: 3,
+        bricks: [],
+        paddle: { w: 82, h: 12, x: W / 2 - 41, y: H - 42 },
+        ball: { x: W / 2, y: H - 60, dx: 0, dy: 0, r: 6, speed: 4.2, launched: false },
+        combo: 0,
+        finished: false,
+        last: 0
+      };
+
+      function beep(freq, duration, type) {
+        try {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          var ac = new Ctx();
+          var osc = ac.createOscillator();
+          var gain = ac.createGain();
+          osc.type = type || "square";
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.045, ac.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + (duration || 0.06));
+          osc.connect(gain).connect(ac.destination);
+          osc.start();
+          osc.stop(ac.currentTime + (duration || 0.06));
+          setTimeout(function () { ac.close(); }, 300);
+        } catch (error) { /* 소리 없이도 게임은 돈다 */ }
+      }
+
+      function buildBricks() {
+        state.bricks = [];
+        var marginX = 14;
+        var width = (W - marginX * 2 - GAP * (COLS - 1)) / COLS;
+        var rows = Math.min(3 + state.level, 6);
+        for (var r = 0; r < rows; r += 1) {
+          for (var c = 0; c < COLS; c += 1) {
+            // 레벨이 오르면 윗줄에 단단한(2대) 벽돌이 섞인다.
+            var hp = state.level > 1 && r < state.level - 1 ? 2 : 1;
+            state.bricks.push({
+              x: marginX + c * (width + GAP),
+              y: TOP + r * (ROW_H + GAP),
+              w: width,
+              h: ROW_H,
+              hp: hp,
+              color: COLORS[r % COLORS.length],
+              alive: true
+            });
+          }
+        }
+      }
+
+      function resetBall() {
+        state.ball.x = state.paddle.x + state.paddle.w / 2;
+        state.ball.y = state.paddle.y - 12;
+        state.ball.dx = 0;
+        state.ball.dy = 0;
+        state.ball.launched = false;
+        state.combo = 0;
+      }
+
+      function startGame() {
+        state.running = true;
+        state.finished = false;
+        state.score = 0;
+        state.level = 1;
+        state.lives = 3;
+        state.paddle.x = W / 2 - state.paddle.w / 2;
+        state.ball.speed = 4.2;
+        buildBricks();
+        resetBall();
+        updateHud();
+        state.last = performance.now();
+        requestAnimationFrame(loop);
+      }
+
+      function updateHud() {
+        scoreEl.textContent = state.score.toLocaleString("ko-KR");
+        levelEl.textContent = String(state.level);
+        livesEl.textContent = new Array(Math.max(0, state.lives) + 1).join("❤") || "—";
+      }
+
+      function launchBall() {
+        if (state.finished) return;
+        if (!state.running) { startGame(); return; }
+        if (state.ball.launched) return;
+        state.ball.launched = true;
+        var angle = (-60 + Math.random() * 30) * Math.PI / 180;
+        state.ball.dx = Math.sin(angle) * state.ball.speed;
+        state.ball.dy = -Math.abs(Math.cos(angle)) * state.ball.speed;
+        beep(660, 0.07);
+      }
+
+      function death() {
+        state.lives -= 1;
+        state.combo = 0;
+        updateHud();
+        beep(160, 0.25, "sawtooth");
+        if (state.lives <= 0) {
+          finish();
+          return;
+        }
+        resetBall();
+      }
+
+      function finish() {
+        state.running = false;
+        state.finished = true;
+        ArcadeSDK.gameOver(state.score, {
+          title: "네온 브릭 " + state.level + "레벨까지!",
+          scoreLabel: "점",
+          onRestart: startGame
+        });
+        ArcadeSDK.getBest().then(function (best) {
+          if (best) bestEl.textContent = Number(best.score).toLocaleString("ko-KR");
+        }).catch(function () {});
+      }
+
+      function nextLevel() {
+        state.level += 1;
+        state.ball.speed = Math.min(9, state.ball.speed + 0.5);
+        buildBricks();
+        resetBall();
+        updateHud();
+        beep(1046, 0.1);
+        setTimeout(function () { beep(1318, 0.12); }, 110);
+      }
+
+      // ---------------------------------------------------------- 그리기
+      function draw() {
+        ctx.clearRect(0, 0, W, H);
+
+        // 배경 격자
+        ctx.strokeStyle = "rgba(138,75,255,0.12)";
+        ctx.lineWidth = 1;
+        for (var gx = 0; gx <= W; gx += 30) {
+          ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+        }
+        for (var gy = 0; gy <= H; gy += 30) {
+          ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+        }
+
+        // 벽돌
+        state.bricks.forEach(function (brick) {
+          if (!brick.alive) return;
+          ctx.shadowBlur = 12;
+          ctx.shadowColor = brick.color;
+          ctx.fillStyle = brick.color;
+          ctx.globalAlpha = brick.hp > 1 ? 1 : 0.9;
+          roundRect(brick.x, brick.y, brick.w, brick.h, 4);
+          ctx.fill();
+          if (brick.hp > 1) {
+            ctx.globalAlpha = 0.5;
+            ctx.fillStyle = "#ffffff";
+            roundRect(brick.x + 4, brick.y + 4, brick.w - 8, 3, 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+          ctx.shadowBlur = 0;
+        });
+
+        // 패들
+        ctx.shadowBlur = 18;
+        ctx.shadowColor = "#08f7fe";
+        ctx.fillStyle = "#08f7fe";
+        roundRect(state.paddle.x, state.paddle.y, state.paddle.w, state.paddle.h, 6);
+        ctx.fill();
+
+        // 공
+        ctx.beginPath();
+        ctx.arc(state.ball.x, state.ball.y, state.ball.r, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.shadowColor = "#ff2e88";
+        ctx.shadowBlur = 20;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        if (!state.ball.launched && state.running) {
+          ctx.fillStyle = "rgba(255,255,255,0.72)";
+          ctx.font = "13px Galmuri11, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("화면을 눌러 출발!", W / 2, H - 110);
+        }
+
+        if (!state.running && !state.finished) {
+          ctx.fillStyle = "rgba(5,4,15,0.72)";
+          ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = "#ffd23f";
+          ctx.font = "bold 22px Galmuri11, sans-serif";
+          ctx.textAlign = "center";
+          ctx.shadowColor = "#ffd23f";
+          ctx.shadowBlur = 18;
+          ctx.fillText("네온 브릭", W / 2, H / 2 - 30);
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = "#08f7fe";
+          ctx.font = "14px Galmuri11, sans-serif";
+          ctx.fillText("touch / 클릭으로 시작", W / 2, H / 2 + 8);
+          ctx.fillStyle = "#9d9bc4";
+          ctx.font = "12px Galmuri11, sans-serif";
+          ctx.fillText("좌우로 움직여 패들을 조종하세요", W / 2, H / 2 + 34);
+        }
+      }
+
+      function roundRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      // ---------------------------------------------------------- 진행
+      function step(dt) {
+        var ball = state.ball;
+
+        if (!ball.launched) {
+          ball.x = state.paddle.x + state.paddle.w / 2;
+          ball.y = state.paddle.y - 12;
+          return;
+        }
+
+        var steps = Math.max(1, Math.ceil(ball.speed * dt / 3));
+        for (var s = 0; s < steps; s += 1) {
+          ball.x += ball.dx * dt / steps;
+          ball.y += ball.dy * dt / steps;
+
+          if (ball.x - ball.r < 0) { ball.x = ball.r; ball.dx = Math.abs(ball.dx); beep(440, 0.03); }
+          if (ball.x + ball.r > W) { ball.x = W - ball.r; ball.dx = -Math.abs(ball.dx); beep(440, 0.03); }
+          if (ball.y - ball.r < 0) { ball.y = ball.r; ball.dy = Math.abs(ball.dy); beep(440, 0.03); }
+
+          // 패들
+          if (
+            ball.dy > 0 &&
+            ball.y + ball.r >= state.paddle.y &&
+            ball.y - ball.r <= state.paddle.y + state.paddle.h &&
+            ball.x >= state.paddle.x - 4 &&
+            ball.x <= state.paddle.x + state.paddle.w + 4
+          ) {
+            var hit = (ball.x - (state.paddle.x + state.paddle.w / 2)) / (state.paddle.w / 2);
+            var angle = hit * (Math.PI / 3);
+            var speed = Math.hypot(ball.dx, ball.dy);
+            ball.dx = Math.sin(angle) * speed;
+            ball.dy = -Math.abs(Math.cos(angle) * speed);
+            ball.y = state.paddle.y - ball.r - 1;
+            beep(880, 0.05);
+          }
+
+          // 벽돌
+          for (var i = 0; i < state.bricks.length; i += 1) {
+            var brick = state.bricks[i];
+            if (!brick.alive) continue;
+            if (
+              ball.x + ball.r > brick.x &&
+              ball.x - ball.r < brick.x + brick.w &&
+              ball.y + ball.r > brick.y &&
+              ball.y - ball.r < brick.y + brick.h
+            ) {
+              brick.hp -= 1;
+              if (brick.hp <= 0) {
+                brick.alive = false;
+                state.combo = Math.min(state.combo + 1, 9);
+                state.score += 10 * state.combo * state.level;
+                beep(520 + state.combo * 60, 0.05);
+              } else {
+                beep(320, 0.05);
+              }
+              // 어느 면에 맞았는지로 방향을 뒤집는다.
+              var overlapX = Math.min(ball.x + ball.r - brick.x, brick.x + brick.w - (ball.x - ball.r));
+              var overlapY = Math.min(ball.y + ball.r - brick.y, brick.y + brick.h - (ball.y - ball.r));
+              if (overlapX < overlapY) ball.dx = -ball.dx;
+              else ball.dy = -ball.dy;
+              updateHud();
+              break;
+            }
+          }
+
+          if (ball.y - ball.r > H) { death(); return; }
+        }
+
+        if (state.bricks.every(function (b) { return !b.alive; })) nextLevel();
+      }
+
+      function loop(now) {
+        if (!state.running) { draw(); return; }
+        var dt = Math.min(2.4, (now - state.last) / 16.67) || 1;
+        state.last = now;
+        step(dt);
+        draw();
+        if (state.running) requestAnimationFrame(loop);
+      }
+
+      // ---------------------------------------------------------- 조작
+      function movePaddle(clientX) {
+        var rect = canvas.getBoundingClientRect();
+        var x = (clientX - rect.left) / rect.width * W;
+        state.paddle.x = Math.max(0, Math.min(W - state.paddle.w, x - state.paddle.w / 2));
+      }
+
+      canvas.addEventListener("pointermove", function (event) {
+        movePaddle(event.clientX);
+      });
+      canvas.addEventListener("pointerdown", function (event) {
+        movePaddle(event.clientX);
+        launchBall();
+      });
+      window.addEventListener("keydown", function (event) {
+        if (event.key === "ArrowLeft") state.paddle.x = Math.max(0, state.paddle.x - 26);
+        if (event.key === "ArrowRight") state.paddle.x = Math.min(W - state.paddle.w, state.paddle.x + 26);
+        if (event.key === " " || event.key === "Enter") { event.preventDefault(); launchBall(); }
+      });
+
+      ArcadeSDK.getBest().then(function (best) {
+        if (best) bestEl.textContent = Number(best.score).toLocaleString("ko-KR");
+      }).catch(function () {});
+
+      buildBricks();
+      draw();
+    })();
+  </script>
+</body>
+</html>

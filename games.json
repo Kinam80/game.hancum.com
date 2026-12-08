@@ -1,0 +1,27 @@
+{
+  "arcade": "추억의 오락실",
+  "updated": "2026-12-08",
+  "howToAdd": "games/새게임/index.html 을 만들고 아래 games 배열에 항목 하나를 추가하면 대문에 바로 나타납니다.",
+  "games": [
+    {
+      "slug": "sample-brick",
+      "title": "네온 브릭",
+      "emoji": "🧱",
+      "genre": "벽돌깨기",
+      "maker": "오락실 주인",
+      "description": "공을 튕겨 네온 벽돌을 모두 부숴라. 오른쪽으로 갈수록 빨라진다!",
+      "scoreLabel": "점",
+      "released": "2026-12-08"
+    },
+    {
+      "slug": "sample-mole",
+      "title": "두더지 잡기",
+      "emoji": "🐹",
+      "genre": "순발력",
+      "maker": "오락실 주인",
+      "description": "30초 동안 구멍에서 튀어나오는 두더지를 잡아라. 콤보를 노려 보세요.",
+      "scoreLabel": "점",
+      "released": "2026-12-08"
+    }
+  ]
+}
