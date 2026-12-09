@@ -317,7 +317,8 @@ h1, h2, h3 { font-weight: 700; margin: 0; }
   border-top: 2px solid rgba(255, 46, 136, 0.35);
   border-bottom: 2px solid rgba(8, 247, 254, 0.35);
   background: linear-gradient(90deg, rgba(255, 46, 136, 0.14), rgba(8, 247, 254, 0.12));
-  padding: 9px 0;
+  /* Galmuri11 글자가 위아래로 잘리지 않도록 여유를 둡니다. */
+  padding: 14px 0;
   mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
 }
 .ticker__track {
