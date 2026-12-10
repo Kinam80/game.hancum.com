@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://game.hancum.com/sitemap.xml
